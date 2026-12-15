@@ -9,8 +9,10 @@ from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 # ===== ВАШИ НАСТРОЙКИ =====
-BOT_TOKEN = "9122380957:AAHaKhjHAZSvZVh0rajbdiW5LvvCxMQ7Nx0"
-ADMIN_ID = 812080690
+   import os
+   
+   BOT_TOKEN = os.environ.get("BOT_TOKEN", "9122380957:AAHaKhjHAZSvZVh0rajbdiW5LvvCxMQ7Nx0")
+   ADMIN_ID = int(os.environ.get("ADMIN_ID", "812080690"))
 
 # ===== БАЗА ДАННЫХ ТОВАРНЫХ ГРУПП (MVP) =====
 PRODUCTS_DB = {
