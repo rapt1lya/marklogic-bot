@@ -1,9 +1,9 @@
-# bot.py — MarkLogic MVP (aiogram 2.x)
+# bot.py — MarkLogic MVP (pyTelegramBotAPI)
 import os
 import logging
 from datetime import datetime
-from aiogram import Bot, Dispatcher, executor, types
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+import telebot
+from telebot import types
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9122380957:AAHaKhjHAZSvZVh0rajbdiW5LvvCxMQ7Nx0")
@@ -44,15 +44,14 @@ PRODUCTS_DB = {
              "fine": "до 300 000 ₽", "link": "https://chestnyznak.ru/markirovka/shoes/"},
 }
 
-stats = {"total_checks": 0, "users": set(), "yes": 0, "no": 0}
+stats = {"total": 0, "users": set(), "yes": 0, "no": 0}
 
 logging.basicConfig(level=logging.INFO)
-bot = Bot(token=BOT_TOKEN)
-dp = Dispatcher(bot)
+bot = telebot.TeleBot(BOT_TOKEN)
 
 
-@dp.message_handler(commands=["start"])
-async def cmd_start(message: types.Message):
+@bot.message_handler(commands=["start"])
+def cmd_start(message):
     text = (
         "🔍 <b>MarkLogic</b> — проверка товара на обязательную маркировку «Честный Знак».\n\n"
         "Введите код ТН ВЭД (4–10 цифр, например <code>6109</code> или <code>3303000000</code>).\n"
@@ -62,51 +61,51 @@ async def cmd_start(message: types.Message):
         "/help — помощь\n"
         "/groups — список всех товарных групп"
     )
-    await message.answer(text, parse_mode="HTML")
+    bot.send_message(message.chat.id, text, parse_mode="HTML")
 
 
-@dp.message_handler(commands=["help"])
-async def cmd_help(message: types.Message):
+@bot.message_handler(commands=["help"])
+def cmd_help(message):
     text = (
         "📖 <b>Как пользоваться:</b>\n\n"
         "1. Найдите код ТН ВЭД вашего товара (в договоре поставки, декларации).\n"
         "2. Введите первые 4 цифры в бота.\n"
         "3. Получите ответ: статус, дату, штраф, ссылку на закон.\n\n"
-        "Если код не нашёлся — напишите в поддержку: @твой_ник"
+        "Если код не нашёлся — напишите в поддержку: @ilvlaa"
     )
-    await message.answer(text, parse_mode="HTML")
+    bot.send_message(message.chat.id, text, parse_mode="HTML")
 
 
-@dp.message_handler(commands=["groups"])
-async def cmd_groups(message: types.Message):
+@bot.message_handler(commands=["groups"])
+def cmd_groups(message):
     text = "📋 <b>Все товарные группы в базе:</b>\n\n"
     for code, info in sorted(PRODUCTS_DB.items()):
         text += f"<code>{code}</code> — {info['group']}\n"
     text += f"\nВсего групп: {len(PRODUCTS_DB)}"
-    await message.answer(text, parse_mode="HTML")
+    bot.send_message(message.chat.id, text, parse_mode="HTML")
 
 
-@dp.message_handler(commands=["stats"])
-async def cmd_stats(message: types.Message):
+@bot.message_handler(commands=["stats"])
+def cmd_stats(message):
     if message.from_user.id != ADMIN_ID:
         return
     text = (
         f"📊 <b>Статистика MarkLogic</b>\n\n"
-        f"Всего проверок: <b>{stats['total_checks']}</b>\n"
+        f"Всего проверок: <b>{stats['total']}</b>\n"
         f"Уникальных пользователей: <b>{len(stats['users'])}</b>\n"
         f"Подлежит маркировке: {stats['yes']}\n"
         f"Не подлежит: {stats['no']}\n"
         f"Обновлено: {datetime.now().strftime('%d.%m.%Y %H:%M')}"
     )
-    await message.answer(text, parse_mode="HTML")
+    bot.send_message(message.chat.id, text, parse_mode="HTML")
 
 
-@dp.message_handler(regexp=r"^\d{4,10}$")
-async def check_code(message: types.Message):
+@bot.message_handler(regexp=r"^\d{4,10}$")
+def check_code(message):
     code_input = message.text.strip()
     code_short = code_input[:4]
 
-    stats["total_checks"] += 1
+    stats["total"] += 1
     stats["users"].add(message.from_user.id)
 
     found = None
@@ -123,18 +122,18 @@ async def check_code(message: types.Message):
             "• Товар не подлежит маркировке\n"
             "• Код введён неверно\n"
             "• Группа ещё не добавлена в базу\n\n"
-            "👉 Напишите мне лично: @твой_ник — проверю вручную бесплатно."
+            "👉 Напишите мне лично: @ilvlaa — проверю вручную бесплатно."
         )
-        await message.answer(text, parse_mode="HTML")
+        bot.send_message(message.chat.id, text, parse_mode="HTML")
         return
 
     stats["yes"] += 1
     code, info = found
 
-    keyboard = InlineKeyboardMarkup(row_width=1)
+    keyboard = types.InlineKeyboardMarkup(row_width=1)
     keyboard.add(
-        InlineKeyboardButton("📢 Подписаться на уведомления", callback_data="subscribe"),
-        InlineKeyboardButton("🔍 Проверить другой код", callback_data="check_another")
+        types.InlineKeyboardButton("📢 Подписаться на уведомления", callback_data="subscribe"),
+        types.InlineKeyboardButton("🔍 Проверить другой код", callback_data="check_another")
     )
 
     text = (
@@ -146,29 +145,29 @@ async def check_code(message: types.Message):
         f"🔗 Официальный источник: {info['link']}\n\n"
         f"<i>⚠️ Информация носит справочный характер.</i>"
     )
-    await message.answer(text, parse_mode="HTML", reply_markup=keyboard)
+    bot.send_message(message.chat.id, text, parse_mode="HTML", reply_markup=keyboard)
 
 
-@dp.callback_query_handler(lambda c: c.data == "subscribe")
-async def subscribe(callback: types.CallbackQuery):
+@bot.callback_query_handler(func=lambda c: c.data == "subscribe")
+def subscribe(callback):
     text = (
         "📢 <b>Подписка на уведомления</b>\n\n"
         "Когда правила меняются или добавляются новые группы — я пришлю вам уведомление.\n\n"
         "💳 Стоимость: <b>990 ₽/мес</b>\n"
         "🎁 Первые 7 дней — бесплатно.\n\n"
-        "Для оформления напишите: @твой_ник\n"
+        "Для оформления напишите: @ilvlaa\n"
         "Оплата: СБП по QR-коду (самозанятый, чек автоматически)."
     )
-    await callback.message.answer(text, parse_mode="HTML")
-    await callback.answer()
+    bot.send_message(callback.message.chat.id, text, parse_mode="HTML")
+    bot.answer_callback_query(callback.id)
 
 
-@dp.callback_query_handler(lambda c: c.data == "check_another")
-async def check_another(callback: types.CallbackQuery):
-    await callback.message.answer("Введите следующий код ТН ВЭД 👇")
-    await callback.answer()
+@bot.callback_query_handler(func=lambda c: c.data == "check_another")
+def check_another(callback):
+    bot.send_message(callback.message.chat.id, "Введите следующий код ТН ВЭД 👇")
+    bot.answer_callback_query(callback.id)
 
 
 if __name__ == "__main__":
     logging.info("MarkLogic bot starting...")
-    executor.start_polling(dp, skip_updates=True)
+    bot.infinity_polling()
